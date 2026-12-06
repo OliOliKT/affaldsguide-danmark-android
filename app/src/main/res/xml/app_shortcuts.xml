@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="next_pickup" android:enabled="true"
+        android:icon="@drawable/bottom_menu_calendar_icon"
+        android:shortcutShortLabel="@string/shortcut_next_pickup"
+        android:shortcutLongLabel="@string/shortcut_next_pickup_description">
+        <intent android:action="com.simpleweb.affaldsguidedanmark.NEXT_PICKUP"
+            android:targetPackage="com.simpleweb.affaldsguidedanmark"
+            android:targetClass="com.simpleweb.affaldsguidedanmark.MainActivity" />
+    </shortcut>
+</shortcuts>
