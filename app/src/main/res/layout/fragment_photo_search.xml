@@ -72,14 +72,7 @@
         android:textStyle="bold"
         android:visibility="gone" />
 
-    <TextView
-        android:id="@+id/photoResultsNote"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="@color/grey_black"
-        android:textSize="13sp"
-        android:visibility="gone" />
+
 
     <LinearLayout
         android:id="@+id/photoCandidates"
@@ -88,33 +81,20 @@
         android:orientation="vertical" />
 
     <Button
+        style="@style/PhotoSearchActionButton"
         android:id="@+id/analyzeSelection"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:background="@drawable/photo_search_primary_button"
-        android:backgroundTint="@null"
-        android:textColor="@color/white"
-        android:textAllCaps="false"
         android:visibility="gone" />
 
-    <Button
-        android:id="@+id/analyzeFullImage"
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:layout_marginTop="4dp"
-        android:background="@drawable/photo_search_primary_button"
-        android:backgroundTint="@null"
-        android:textColor="@color/white"
-        android:textAllCaps="false" />
+
 
     <Button
+        style="@style/PhotoSearchActionButton"
         android:id="@+id/replacePhotoButton"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:background="@drawable/photo_search_primary_button"
-        android:backgroundTint="@null"
-        android:textColor="@color/white"
         android:textAllCaps="false" />
 </LinearLayout>

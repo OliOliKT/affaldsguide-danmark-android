@@ -685,5 +685,49 @@
         "Beskrivelse_ar": "يمكن عادةً تسليم البطاريات الصغيرة في صناديق البطاريات البلدية أو مركز إعادة التدوير أو لدى متجر يوفر خدمة الاسترجاع. اتبع التعليمات الخاصة بالبطاريات الكبيرة أو التالفة."
       }
     ]
+  },
+  {
+    "Navn": "Bleaffald",
+    "Navn_en": "Diaper waste",
+    "Navn_ar": "نفايات الحفاضات",
+    "imageResourceName": "bleaffald_dk",
+    "Beskrivelse": "Bleaffald er en lokal indsamlingsordning i København. Brug den separate blebeholder, når ordningen er tilgængelig ved din ejendom. Ellers bruges restaffald.",
+    "Beskrivelse_en": "Diaper waste is a local collection scheme in Copenhagen. Use the separate diaper bin once available at your property. Otherwise use residual waste.",
+    "Beskrivelse_ar": "نفايات الحفاضات نظام جمع محلي في كوبنهاغن. استخدم الحاوية المخصصة عند توفرها في عقارك، وإلا فاستخدم النفايات المتبقية.",
+    "UdvidetBeskrivelse": "<p>Læg bleer fra børn og voksne samt inkontinensbind i en almindelig plastpose med stram knude. Engangsklude og plastunderlag fra bleskift må også komme med. Hold stomiposer, stofbleer, handsker og spritservietter ude.</p>",
+    "UdvidetBeskrivelse_en": "<p>Put child and adult diapers and incontinence pads in an ordinary plastic bag tied tightly. Disposable cloths and plastic underlays from diaper changes are also accepted. Keep ostomy bags, cloth diapers, gloves and alcohol wipes out.</p>",
+    "UdvidetBeskrivelse_ar": "<p>ضع حفاضات الأطفال والكبار وفوط سلس البول في كيس بلاستيكي عادي مربوط بإحكام. تُقبل أيضًا المناديل والأغطية البلاستيكية المستخدمة عند تغيير الحفاضات. تُستثنى أكياس الفغرة والحفاضات القماشية والقفازات والمناديل الكحولية.</p>",
+    "pros": [
+      "Bleer fra børn og voksne",
+      "Inkontinensbind",
+      "Engangsklude fra bleskift"
+    ],
+    "pros_en": [
+      "Child and adult diapers",
+      "Incontinence pads",
+      "Disposable cloths from diaper changes"
+    ],
+    "pros_ar": [
+      "حفاضات الأطفال والكبار",
+      "فوط سلس البول",
+      "مناديل تغيير الحفاضات"
+    ],
+    "cons": [
+      "Stomiposer",
+      "Stofbleer",
+      "Engangshandsker og spritservietter"
+    ],
+    "cons_en": [
+      "Ostomy bags",
+      "Cloth diapers",
+      "Disposable gloves and alcohol wipes"
+    ],
+    "cons_ar": [
+      "أكياس الفغرة",
+      "الحفاضات القماشية",
+      "القفازات والمناديل الكحولية"
+    ],
+    "KildeUrl": "https://affald.kk.dk/sites/default/files/2026-11/Retningslinjer%20for%20bleaffald%2019.11.2026.pdf",
+    "SidstTjekket": "2026-12-05"
   }
 ]

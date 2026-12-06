@@ -11,6 +11,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 public final class CalendarWidgetProvider extends AppWidgetProvider {
+    private static final String SWITCH_ADDRESS = "com.simpleweb.affaldsguidedanmark.SWITCH_WIDGET_ADDRESS";
+    private static List<CalendarApi.Address> favourites(Context context) {
+        try { return CalendarFavouriteAddresses.read(CalendarWidgetData.prefs(context)
+                .getString(CalendarFavouriteAddresses.KEY, "[]")); }
+        catch (Exception error) { return Collections.emptyList(); }
+    }
     private static final int[] ROWS={R.id.calendarWidgetRow0,R.id.calendarWidgetRow1,R.id.calendarWidgetRow2,R.id.calendarWidgetRow3};
     private static final int[] LABELS={R.id.calendarWidgetLabel0,R.id.calendarWidgetLabel1,R.id.calendarWidgetLabel2,R.id.calendarWidgetLabel3};
     private static final int[] DATES={R.id.calendarWidgetDate0,R.id.calendarWidgetDate1,R.id.calendarWidgetDate2,R.id.calendarWidgetDate3};
@@ -19,7 +25,27 @@ public final class CalendarWidgetProvider extends AppWidgetProvider {
     @Override public void onEnabled(Context context){CalendarWidgetRefreshWorker.schedule(context,true);}
     @Override public void onDisabled(Context context){CalendarWidgetRefreshWorker.cancel(context);}
     @Override public void onAppWidgetOptionsChanged(Context context,AppWidgetManager manager,int id,Bundle options){update(context,manager,id);}
-    @Override public void onReceive(Context context,Intent intent){super.onReceive(context,intent);if(Intent.ACTION_DATE_CHANGED.equals(intent.getAction())||Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction()))updateAll(context);}
+    @Override public void onReceive(Context context,Intent intent) {
+        super.onReceive(context,intent);
+        if (SWITCH_ADDRESS.equals(intent.getAction())) {
+            int widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+            int[] installed = AppWidgetManager.getInstance(context)
+                    .getAppWidgetIds(new ComponentName(context, CalendarWidgetProvider.class));
+            boolean valid = false;
+            for (int id : installed) if (id == widgetId) valid = true;
+            if (!valid) return;
+            CalendarApi.Address current = CalendarWidgetData.address(context);
+            List<CalendarApi.Address> saved = favourites(context);
+            if (CalendarFavouriteAddresses.widgetChoices(current, saved).size() < 2) return;
+            CalendarApi.Address next = CalendarFavouriteAddresses.nextWidgetAddress(current, saved);
+            if (next != null && CalendarWidgetData.selectAddress(context, next)) {
+                updateAll(context);
+                CalendarWidgetRefreshWorker.schedule(context,true);
+            }
+        } else if(Intent.ACTION_DATE_CHANGED.equals(intent.getAction())
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) updateAll(context);
+    }
+
     static void addressChanged(Context context){updateAll(context);CalendarWidgetRefreshWorker.schedule(context,false);}
     static void updateAll(Context context){AppWidgetManager manager=AppWidgetManager.getInstance(context);for(int id:manager.getAppWidgetIds(new ComponentName(context,CalendarWidgetProvider.class)))update(context,manager,id);}
     private static void update(Context context,AppWidgetManager manager,int id){
@@ -32,10 +58,18 @@ public final class CalendarWidgetProvider extends AppWidgetProvider {
         boolean rtl=LanguageManager.isArabic(context);
         views.setInt(R.id.calendarWidgetRoot,"setLayoutDirection",rtl?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);
         CalendarApi.Address address=CalendarWidgetData.address(context);
+        List<CalendarApi.Address> choices = CalendarFavouriteAddresses.widgetChoices(address, favourites(context));
+        views.setViewVisibility(R.id.calendarWidgetSwitchAddress, choices.size() > 1 ? View.VISIBLE : View.GONE);
+        views.setContentDescription(R.id.calendarWidgetSwitchAddress, localized.getString(R.string.widget_calendar_switch_address));
+        Intent switchAddress = new Intent(context, CalendarWidgetProvider.class).setAction(SWITCH_ADDRESS)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .setData(android.net.Uri.parse("affaldsguide://widget/switch/" + id));
+        views.setOnClickPendingIntent(R.id.calendarWidgetSwitchAddress, PendingIntent.getBroadcast(context, id,
+                switchAddress, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         CalendarWidgetData.Cache cache=CalendarWidgetData.cache(context,address);
         List<CalendarApi.Pickup> events=cache==null?Collections.emptyList():CalendarWidgetData.upcoming(cache.events,LocalDate.now());
         views.setViewVisibility(R.id.calendarWidgetAddress,address==null?View.GONE:View.VISIBLE);
-        views.setTextViewText(R.id.calendarWidgetAddress,address==null?"":address.label);
+        views.setTextViewText(R.id.calendarWidgetAddress,address==null?"":address.displayName());
         views.setViewVisibility(R.id.calendarWidgetRows,events.isEmpty()?View.GONE:View.VISIBLE);
         views.setViewVisibility(R.id.calendarWidgetEmpty,events.isEmpty()?View.VISIBLE:View.GONE);
         views.setViewVisibility(R.id.calendarWidgetPin,address==null?View.VISIBLE:View.GONE);

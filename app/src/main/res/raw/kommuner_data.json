@@ -6353,7 +6353,7 @@
         "Mailadresse": "kommunen@holstebro.dk",
         "URL": "https://www.holstebro.dk",
         "Beskrivelse": "Holstebro Kommune i Vestjylland er kendt som en kulturel oase, hvor kunst og kultur spiller en vigtig rolle i byens identitet. Kommunen tilbyder naturskønne omgivelser og har et stærkt erhvervsliv, der tiltrækker både tilflyttere og virksomheder, der søger et dynamisk og kreativt miljø.",
-        "Affaldsregler": "I Holstebro Kommune skal affald sorteres i flere fraktioner, herunder plast, papir, glas, metal, madaffald, restaffald og farligt affald. Kommunen stiller beholdere til rådighed, som husstandene er forpligtede til at anvende i overensstemmelse med affaldsregulativerne. Beholderne skal placeres, så der maksimalt er 50 meter fra boligens hoveddør til den fjerneste beholder. Holstebro Kommune tilbyder afhentning af storskrald og har særordninger for haveaffald og elektronikaffald. Beboerne kan tilmelde sig en SMS-service for påmindelser om tømmedage.",
+        "Affaldsregler": "I Holstebro Kommune skal affald sorteres i flere fraktioner, herunder plast, papir, glas, metal, madaffald, restaffald og farligt affald. Kommunen stiller beholdere til rådighed, som husstandene er forpligtede til at anvende i overensstemmelse med affaldsregulativerne. Holstebro Kommune tilbyder afhentning af storskrald og har særordninger for haveaffald og elektronikaffald. Beboerne kan tilmelde sig en SMS-service for påmindelser om tømmedage.",
         "Beskrivelse_en": "Holstebro Municipality in West Jutland is known as a cultural centre where art and culture are part of the town’s identity. It also offers scenic surroundings and a strong business environment.",
         "Affaldsregler_en": "In Holstebro Municipality, waste is sorted into trash categories such as plastic, paper, glass, metal, food waste, residual waste and hazardous waste. The municipality provides containers that households must use according to local regulations and access requirements. Bulky waste, garden waste and electronics have separate schemes, and residents can sign up for SMS reminders about collection days.",
         "Beskrivelse_ar": "تقع بلدية هولستيبرو في غرب يوتلاند، وتُعرف بوصفها مركزًا ثقافيًا يشكل فيه الفن والثقافة جزءًا من هوية المدينة. كما توفر محيطًا طبيعيًا جميلًا وبيئة أعمال قوية.",
@@ -8227,6 +8227,16 @@
                     "Beskrivelse": "Haveaffald hentes gennem ejendommens ordning i beholdere eller papirsække og kan hjemmekomposteres eller afleveres på genbrugsstationen. Højst 10 m³ medtages pr. afhentning.",
                     "Title_en": "Garden waste and composting",
                     "Description_en": "Garden waste is collected through the property scheme in bins or paper sacks and can be composted at home or taken to a recycling centre. Collection is limited to 10 m³."
+                },
+                {
+                    "Titel": "Bleaffald",
+                    "Title_en": "Diaper waste",
+                    "Titel_ar": "نفايات الحفاضات",
+                    "Beskrivelse": "Blebeholdere er udrullet til udvalgte etageejendomme og daginstitutioner i oktober–november 2026. Etageejendomme uden beholder kan tilmelde sig via Nem Affaldsservice fra 1. december 2026. Villaer tilbydes tilmelding fra februar 2027. Brug restaffald, indtil din ejendom har blebeholder.",
+                    "Description_en": "Bins were rolled out to selected apartment properties and daycare centres in October–November 2026. Apartment properties without a bin can sign up through Nem Affaldsservice from 1 December 2026. Houses can sign up from February 2027. Use residual waste until a diaper bin is available.",
+                    "Beskrivelse_ar": "وُزعت الحاويات على عقارات سكنية ومراكز رعاية أطفال محددة في أكتوبر ونوفمبر 2026. يمكن للعقارات السكنية دون حاوية التسجيل عبر Nem Affaldsservice من 1 ديسمبر 2026، وللمنازل من فبراير 2027. استخدم النفايات المتبقية حتى تتوفر الحاوية.",
+                    "KildeUrl": "https://affald.kk.dk/nyheder/brugte-bleer-skal-nu-i-bleaffald-ikke-i-restaffald",
+                    "SidstTjekket": "2026-12-05"
                 }
             ],
             "HurtigeFakta": [
@@ -8280,6 +8290,11 @@
                     "Titel": "Retningslinjer for husholdningsaffald",
                     "Url": "https://affald.kk.dk/affaldsordninger/regler-og-retningslinjer-om-affald",
                     "Title_en": "Household waste guidelines"
+                },
+                {
+                    "Titel": "Sortering af bleaffald",
+                    "Title_en": "Diaper waste sorting",
+                    "Url": "https://affald.kk.dk/affaldsfraktion/saadan-sorterer-du-bleaffald"
                 }
             ],
             "Affaldsfraktioner": "10 af 10 fraktioner",

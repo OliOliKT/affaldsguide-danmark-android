@@ -46,13 +46,26 @@ public final class CalendarReminderWorker extends Worker {
         if (manager == null) return Result.success();
         manager.createNotificationChannel(new NotificationChannel(CHANNEL,
                 InfoPageText.get(context, "calendar.title"), NotificationManager.IMPORTANCE_DEFAULT));
+        String addressKey = getInputData().getString("addressKey");
+        CalendarApi.Address reminderAddress = null;
+        List<CalendarApi.Address> enabled = CalendarAddressReminders.enabled(context);
+        for (CalendarApi.Address candidate : enabled) {
+            if (CalendarAddressReminders.key(candidate).equals(addressKey)) reminderAddress = candidate;
+        }
+        if (reminderAddress == null) return Result.success();
         String titleKey = getInputData().getBoolean("today", false) ? "calendar.reminderTitleToday" : "calendar.reminderTitle";
         String body = InfoPageText.get(context, "calendar.reminderBody")
                 .replace("{0}", CalendarPickupLabels.display(context, getInputData().getString("labels") == null ? "" : getInputData().getString("labels")));
+        if (enabled.size() > 1) body = reminderAddress.displayName() + " · " + body;
         Intent openCalendar = new Intent(context, MainActivity.class)
                 .putExtra("open_calendar", true)
+                .setData(android.net.Uri.parse("mitaffald://pickup/" + addressKey + "/" + getInputData().getString("pickupDate")))
+                .putExtra("pickup_municipality", reminderAddress.municipality)
+                .putExtra("pickup_address_id", reminderAddress.id)
+                .putExtra("pickup_address_label", reminderAddress.label)
+                .putExtra("pickup_date", getInputData().getString("pickupDate"))
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent tap = PendingIntent.getActivity(context, 0, openCalendar,
+        PendingIntent tap = PendingIntent.getActivity(context, getInputData().getInt("id", 0), openCalendar,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         manager.notify(getInputData().getInt("id", 0), new NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.bottom_menu_calendar_icon)
@@ -69,31 +82,23 @@ public final class CalendarReminderWorker extends Worker {
         WorkManager.getInstance(context).cancelAllWorkByTag(TAG);
     }
 
-    static void schedule(Context context, List<CalendarApi.Pickup> pickups, Set<String> excluded, String time) {
-        clear(context);
-        Map<LocalDate, List<String>> days = new TreeMap<>();
-        for (CalendarApi.Pickup pickup : pickups) {
-            if (excluded.contains(pickup.label)) continue;
-            try {
-                LocalDate day = LocalDate.parse(pickup.date);
-                List<String> labels = days.computeIfAbsent(day, ignored -> new ArrayList<>());
-                if (!labels.contains(pickup.label)) labels.add(pickup.label);
-            } catch (Exception ignored) { }
-        }
-        int count = 0;
-        for (Map.Entry<LocalDate, List<String>> entry : days.entrySet()) {
-            if (count++ >= 25) break;
-            boolean today = "pickupMorning".equals(time);
-            LocalDate day = today ? entry.getKey() : entry.getKey().minusDays(1);
-            int hour = "eveningBefore".equals(time) ? 18 : 9;
-            long delay = LocalDateTime.of(day, java.time.LocalTime.of(hour, 0))
-                    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() - System.currentTimeMillis();
-            if (delay <= 0) continue;
-            String id = entry.getKey().toString();
-            Data data = new Data.Builder().putString("labels", String.join(", ", entry.getValue()))
+    static void clear(Context context, CalendarApi.Address address) {
+        WorkManager.getInstance(context).cancelAllWorkByTag(TAG + "-" + CalendarAddressReminders.key(address));
+    }
+
+    static void schedule(Context context, CalendarApi.Address address, List<CalendarApi.Pickup> pickups, Set<String> excluded, String time) {
+        clear(context, address);
+        String addressKey = CalendarAddressReminders.key(address);
+        java.time.Instant now = java.time.Instant.now();
+        for (CalendarReminderPlan.Reminder reminder : CalendarReminderPlan.upcoming(
+                pickups, excluded, time, now, ZoneId.systemDefault())) {
+            boolean today = CalendarReminderPlan.timing(time).collectionDay;
+            long delay = reminder.time.toInstant().toEpochMilli() - now.toEpochMilli();
+            String id = addressKey + "-" + reminder.pickupDate;
+            Data data = new Data.Builder().putString("addressKey", addressKey).putString("pickupDate", reminder.pickupDate.toString()).putString("labels", String.join(", ", reminder.labels))
                     .putBoolean("today", today).putInt("id", id.hashCode()).build();
             OneTimeWorkRequest work = new OneTimeWorkRequest.Builder(CalendarReminderWorker.class)
-                    .setInitialDelay(delay, TimeUnit.MILLISECONDS).setInputData(data).addTag(TAG).build();
+                    .setInitialDelay(delay, TimeUnit.MILLISECONDS).setInputData(data).addTag(TAG).addTag(TAG + "-" + addressKey).build();
             WorkManager.getInstance(context).enqueueUniqueWork("calendar-reminder-" + id, ExistingWorkPolicy.REPLACE, work);
         }
     }

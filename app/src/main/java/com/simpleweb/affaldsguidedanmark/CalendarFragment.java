@@ -66,15 +66,37 @@ public final class CalendarFragment extends Fragment {
     private static final String TIME = "reminder_time";
     private static final String EXCLUDED = "excluded_labels";
 
+    private CalendarApi.Address address;
+    private CalendarApi.Address permissionAddress;
+    private String notificationDate;
+    private boolean notificationFocused;
+    private ScrollView calendarScroll;
+    private List<CalendarPreparation.Rule> preparationRules = Collections.emptyList();
+    private LinearLayout preparationContainer;
+    private final Handler preparationHandler = new Handler(Looper.getMainLooper());
+    private final Runnable preparationRefresh = new Runnable() {
+        @Override public void run() {
+            if (!isAdded() || content == null) return;
+            updatePreparation();
+            preparationHandler.postDelayed(this, 60000);
+        }
+    };
+
+
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ActivityResultLauncher<String> notificationPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
                 if (!isAdded()) return;
-                if (granted) {
-                    prefs().edit().putBoolean(ENABLED, true).apply();
-                    scheduleReminders();
-                } else {
-                    prefs().edit().putBoolean(ENABLED, false).apply();
+                CalendarApi.Address requested = permissionAddress;
+                permissionAddress = null;
+                if (requested == null) return;
+                if (granted && (CalendarFavouriteAddresses.matches(requested, address)
+                        || CalendarFavouriteAddresses.contains(favouriteAddresses(), requested))) {
+                    CalendarAddressReminders.settings(requireContext(), requested).edit()
+                            .putBoolean(ENABLED, true).apply();
+                    CalendarReminderRefreshWorker.schedule(requireContext());
+                    if (CalendarFavouriteAddresses.matches(requested, address)) scheduleReminders();
+                } else if (!granted) {
                     showError("notificationDenied");
                 }
                 render();
@@ -97,7 +119,6 @@ public final class CalendarFragment extends Fragment {
     private List<String> municipalities = new ArrayList<>();
     private List<CalendarApi.Address> candidates = new ArrayList<>();
     private List<CalendarApi.Pickup> pickups = new ArrayList<>();
-    private CalendarApi.Address address;
     private String formMunicipality = "", formPostcode = "", formStreet = "", formNumber = "";
     private boolean busy, municipalitiesLoading, changingAddress;
     private String errorKey;
@@ -106,13 +127,43 @@ public final class CalendarFragment extends Fragment {
     @Nullable @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup parent,
                                                    @Nullable Bundle state) {
         ScrollView scroll = new ScrollView(requireContext());
+        calendarScroll = scroll;
+        try (java.io.Reader reader = new java.io.InputStreamReader(
+                getResources().openRawResource(R.raw.calendar_preparation_data), java.nio.charset.StandardCharsets.UTF_8)) {
+            List<CalendarPreparation.Rule> loaded = new com.google.gson.Gson().fromJson(reader,
+                    new com.google.gson.reflect.TypeToken<List<CalendarPreparation.Rule>>() {}.getType());
+            preparationRules = loaded == null ? Collections.emptyList() : loaded;
+        } catch (Exception ignored) {
+            preparationRules = Collections.emptyList();
+        }
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.page_background));
         content = new LinearLayout(requireContext());
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20), dp(22), dp(20), dp(32));
+        content.setPadding(dp(20), dp(8), dp(20), dp(32));
         scroll.addView(content);
+        CalendarAddressReminders.migrate(requireContext());
+        CalendarReminderRefreshWorker.schedule(requireContext());
         address = savedAddress();
+        Bundle notification = getArguments();
+        if (state != null) notificationFocused = state.getBoolean("notification_focused", false);
+        if (notification != null) {
+            String municipality = notification.getString("pickup_municipality");
+            String id = notification.getString("pickup_address_id");
+            String name = notification.getString("pickup_address_label");
+            String date = notification.getString("pickup_date");
+            if (municipality != null && id != null && name != null && date != null) {
+                try {
+                    LocalDate.parse(date);
+                    CalendarApi.Address target = new CalendarApi.Address(municipality, id, name);
+                    if (CalendarWidgetData.selectAddress(requireContext(), target)) {
+                        address = target;
+                        notificationDate = date;
+                        CalendarWidgetProvider.addressChanged(requireContext());
+                    }
+                } catch (java.time.format.DateTimeParseException ignored) { }
+            }
+        }
         changingAddress = false;
         CalendarWidgetData.Cache cached = CalendarWidgetData.cache(requireContext(), address);
         pickups = cached == null ? new ArrayList<>() : CalendarWidgetData.allUpcoming(cached.events, LocalDate.now());
@@ -122,12 +173,26 @@ public final class CalendarFragment extends Fragment {
         return scroll;
     }
 
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("notification_focused", notificationFocused);
+    }
+
     @Override public void onResume() {
         super.onResume();
+        preparationHandler.removeCallbacks(preparationRefresh);
+        preparationHandler.post(preparationRefresh);
         if (content != null && address != null && !changingAddress && pickups.isEmpty() && !busy) loadPickups();
     }
 
+    @Override public void onPause() {
+        preparationHandler.removeCallbacks(preparationRefresh);
+        super.onPause();
+    }
+
     @Override public void onDestroyView() {
+        preparationHandler.removeCallbacks(preparationRefresh);
+        preparationContainer = null;
         requestGeneration++;
         cancelSuggestions();
         busy = false;
@@ -149,12 +214,14 @@ public final class CalendarFragment extends Fragment {
     private CalendarApi.Address savedAddress() {
         try {
             JSONObject value = new JSONObject(prefs().getString(ADDRESS, ""));
-            return new CalendarApi.Address(value.getString("municipality"), value.getString("id"), value.getString("label"));
+            return new CalendarApi.Address(value.getString("municipality"), value.getString("id"), value.getString("label"), value.optString("nickname", null));
         } catch (Exception ignored) { return null; }
     }
 
     private void saveAddress(CalendarApi.Address selected) {
         if (busy) return;
+        CalendarApi.Address savedFavourite = CalendarFavouriteAddresses.find(favouriteAddresses(), selected);
+        if (savedFavourite != null) selected = savedFavourite;
         if (CalendarFavouriteAddresses.matches(address, selected)) {
             cancelAddressChange();
             return;
@@ -162,6 +229,13 @@ public final class CalendarFragment extends Fragment {
         if (!CalendarWidgetData.selectAddress(requireContext(), selected)) {
             showAddressSaveError();
             return;
+        }
+        notificationDate = null;
+        notificationFocused = getArguments() == null || !getArguments().getBoolean("focus_next_pickup", false);
+        if (getArguments() != null) {
+            for (String key : new String[]{"pickup_municipality", "pickup_address_id", "pickup_address_label", "pickup_date"}) {
+                getArguments().remove(key);
+            }
         }
         requestGeneration++;
         cancelSuggestions();
@@ -197,8 +271,52 @@ public final class CalendarFragment extends Fragment {
                 showAddressSaveError();
                 return;
             }
+            if (CalendarFavouriteAddresses.contains(current, address)) {
+                CalendarAddressReminders.disable(requireContext(), address);
+            }
+            CalendarReminderRefreshWorker.schedule(requireContext());
             render();
         } catch (Exception error) { showAddressSaveError(); }
+    }
+
+    private void renameFavourite() {
+        final CalendarApi.Address target = address;
+        CalendarApi.Address favourite = CalendarFavouriteAddresses.find(favouriteAddresses(), target);
+        if (favourite == null) return;
+        EditText name = new EditText(requireContext());
+        name.setSingleLine(true);
+        name.setHint(t("favouriteNameHint"));
+        name.setText(favourite.nickname == null ? "" : favourite.nickname);
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(60)});
+        name.setSelection(name.length());
+        LinearLayout form = column();
+        form.setPadding(dp(20), dp(8), dp(20), 0);
+        form.addView(name);
+        form.addView(label(t("favouriteNameHelp"), 13, false));
+        androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(t("renameFavourite")).setView(form)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(t("saveFavouriteName"), null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+                .setOnClickListener(button -> {
+                    try {
+                        List<CalendarApi.Address> updated = CalendarFavouriteAddresses.renamed(
+                                CalendarFavouriteAddresses.read(prefs().getString(CalendarFavouriteAddresses.KEY, "[]")),
+                                target, name.getText().toString());
+                        CalendarApi.Address renamed = CalendarFavouriteAddresses.find(updated, target);
+                        if (renamed == null) return;
+                        android.content.SharedPreferences.Editor edit = prefs().edit()
+                                .putString(CalendarFavouriteAddresses.KEY, CalendarFavouriteAddresses.encode(updated));
+                        if (CalendarFavouriteAddresses.matches(CalendarWidgetData.address(requireContext()), target))
+                            edit.putString("address", new com.google.gson.Gson().toJson(renamed));
+                        if (!edit.commit()) { showAddressSaveError(); return; }
+                        if (CalendarFavouriteAddresses.matches(address, target)) address = renamed;
+                        CalendarWidgetProvider.updateAll(requireContext());
+                        dialog.dismiss();
+                        render();
+                    } catch (Exception error) { showAddressSaveError(); }
+                }));
+        dialog.show();
     }
 
     private void showAddressSaveError() {
@@ -250,6 +368,11 @@ public final class CalendarFragment extends Fragment {
     }
 
     private void render() {
+        if (!notificationFocused && getArguments() != null
+                && getArguments().getBoolean("focus_next_pickup", false)) {
+            List<CalendarApi.Pickup> upcoming = CalendarWidgetData.allUpcoming(pickups, LocalDate.now());
+            notificationDate = upcoming.isEmpty() ? null : upcoming.get(0).date;
+        }
         if (content == null || !isAdded()) return;
         if ((address == null || changingAddress) && postcodeInput != null) {
             formPostcode = postcodeInput.getText().toString();
@@ -302,7 +425,8 @@ public final class CalendarFragment extends Fragment {
                 option.setMinimumHeight(dp(56));
                 LinearLayout details = new LinearLayout(requireContext());
                 details.setOrientation(LinearLayout.VERTICAL);
-                details.addView(label(favourite.label, 16, true));
+                details.addView(label(favourite.displayName(), 16, true));
+                if (favourite.nickname != null) details.addView(label(favourite.label, 14, false));
                 TextView municipality = label(displayMunicipalityName(favourite.municipality), 13, false);
                 municipality.setTextColor(ContextCompat.getColor(requireContext(), R.color.grey_black));
                 details.addView(municipality);
@@ -312,7 +436,7 @@ public final class CalendarFragment extends Fragment {
                 arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 option.addView(arrow);
                 View favouriteCard = card(option);
-                makeAction(favouriteCard, favourite.label + ", " + displayMunicipalityName(favourite.municipality),
+                makeAction(favouriteCard, favourite.displayName() + ", " + displayMunicipalityName(favourite.municipality),
                         v -> saveAddress(favourite));
                 favouriteCard.setEnabled(!busy);
                 content.addView(favouriteCard);
@@ -417,10 +541,21 @@ public final class CalendarFragment extends Fragment {
     private void renderSavedAddress() {
         LinearLayout summary = column();
         summary.addView(label(t("yourAddress"), 13, true));
-        summary.addView(label(address.label, 19, true));
+        CalendarApi.Address named = CalendarFavouriteAddresses.find(favouriteAddresses(), address);
+        CalendarApi.Address shown = named == null ? address : named;
+        summary.addView(label(shown.displayName(), 19, true));
+        if (shown.nickname != null) summary.addView(label(address.label, 14, false));
         summary.addView(label(address.municipality, 14, false));
         LinearLayout addressRow = row();
         addressRow.addView(summary, new LinearLayout.LayoutParams(0, -2, 1));
+        if (named != null) {
+            TextView rename = label("✎", 28, false);
+            rename.setGravity(Gravity.CENTER);
+            rename.setTextColor(ContextCompat.getColor(requireContext(), R.color.green_light));
+            rename.setContentDescription(t("renameFavourite"));
+            rename.setOnClickListener(v -> renameFavourite());
+            addressRow.addView(rename, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }
         TextView arrow = label("›", 26, false);
         arrow.setTextColor(ContextCompat.getColor(requireContext(), R.color.grey_black));
         arrow.setPadding(0, 0, dp(16), 0);
@@ -452,6 +587,10 @@ public final class CalendarFragment extends Fragment {
         content.addView(favouriteCard);
         space(12);
         renderReminderControls();
+        preparationContainer = column();
+        preparationContainer.setPadding(0, 0, 0, 0);
+        content.addView(preparationContainer);
+        updatePreparation();
         space(22);
         LinearLayout listHeader = row();
         listHeader.addView(label(t("upcoming"), 20, true), new LinearLayout.LayoutParams(0, -2, 1));
@@ -474,59 +613,145 @@ public final class CalendarFragment extends Fragment {
         }
     }
 
+    private void updatePreparation() {
+        if (preparationContainer == null) return;
+        preparationContainer.removeAllViews();
+        if (address == null || changingAddress || errorKey != null) return;
+        CalendarWidgetData.Cache cached = CalendarWidgetData.cache(requireContext(), address);
+        long age = cached == null ? Long.MAX_VALUE : System.currentTimeMillis() - cached.updatedAt;
+        if (age < 0 || age >= java.util.concurrent.TimeUnit.HOURS.toMillis(24)) return;
+        CalendarPreparation.Match match = CalendarPreparation.next(preparationRules,
+                address.municipality, pickups, LocalDate.now());
+        if (match == null) return;
+        LinearLayout box = column();
+        box.addView(label(getString(R.string.calendar_prepare_pickup), 18, true));
+        String day = getString(match.pickup.date.equals(LocalDate.now().toString())
+                ? R.string.calendar_prepare_today : R.string.calendar_prepare_tomorrow);
+        box.addView(label(day + " · " + CalendarPickupLabels.display(requireContext(), match.pickup.label), 15, true));
+        String language = LanguageManager.getSavedLanguage(requireContext());
+        String guidance = match.rule.guidance == null ? null : match.rule.guidance.get(language);
+        if (guidance != null && !guidance.trim().isEmpty()) {
+            spaceIn(box, 6);
+            box.addView(label(guidance, 14, false));
+        }
+        TextView source = label(getString(R.string.calendar_prepare_source) + " ↗", 14, true);
+        source.setTextColor(ContextCompat.getColor(requireContext(), R.color.green_light));
+        source.setPadding(0, dp(8), 0, dp(8));
+        source.setMinimumHeight(dp(48));
+        makeAction(source, getString(R.string.calendar_prepare_source), view -> {
+            Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(match.rule.sourceURL));
+            try { startActivity(intent); }
+            catch (android.content.ActivityNotFoundException ignored) { }
+        });
+        box.addView(source);
+        spaceIn(preparationContainer, 12);
+        preparationContainer.addView(card(box));
+    }
+
     private void renderReminderControls() {
         LinearLayout box = column();
         Switch toggle = new Switch(requireContext());
-        toggle.setText(t("reminders"));
+        toggle.setText(R.string.calendar_address_reminders);
         toggle.setTextSize(16);
-        toggle.setChecked(prefs().getBoolean(ENABLED, false));
-        toggle.setEnabled(!pickups.isEmpty() && !busy);
+        toggle.setChecked(reminderPrefs().getBoolean(ENABLED, false));
+        toggle.setEnabled(toggle.isChecked() || (!pickups.isEmpty() && !busy));
         toggle.setOnCheckedChangeListener((button, checked) -> {
             if (checked && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
                 button.setChecked(false);
+                permissionAddress = address;
                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
                 return;
             }
-            prefs().edit().putBoolean(ENABLED, checked).apply();
-            if (checked) scheduleReminders(); else CalendarReminderWorker.clear(requireContext());
+            reminderPrefs().edit().putBoolean(ENABLED, checked).apply();
+            if (checked) scheduleReminders();
+            else CalendarReminderWorker.clear(requireContext(), address);
+            CalendarReminderRefreshWorker.schedule(requireContext());
             render();
         });
         box.addView(toggle);
         if (toggle.isChecked()) {
             spaceIn(box, 8);
             box.addView(label(t("reminderTime"), 14, true));
-            Spinner times = new Spinner(requireContext());
-            String[] keys = {"eveningBefore", "morningBefore", "pickupMorning"};
-            List<String> values = new ArrayList<>();
-            for (String key : keys) values.add(t(key));
-            times.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, values));
-            String selected = prefs().getString(TIME, "eveningBefore");
-            for (int i = 0; i < keys.length; i++) if (keys[i].equals(selected)) times.setSelection(i);
-            times.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            CalendarReminderPlan.Timing timing = CalendarReminderPlan.timing(
+                    reminderPrefs().getString(TIME, "eveningBefore"));
+            Spinner days = new Spinner(requireContext());
+            days.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item,
+                    new String[]{getString(R.string.calendar_day_before), getString(R.string.calendar_collection_day)}));
+            days.setSelection(timing.collectionDay ? 1 : 0);
+            days.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
                 public void onItemSelected(android.widget.AdapterView<?> parent, View view, int index, long id) {
-                    if (!keys[index].equals(prefs().getString(TIME, "eveningBefore"))) {
-                        prefs().edit().putString(TIME, keys[index]).apply(); scheduleReminders();
+                    CalendarReminderPlan.Timing current = CalendarReminderPlan.timing(
+                            reminderPrefs().getString(TIME, "eveningBefore"));
+                    if ((index == 1) != current.collectionDay) {
+                        reminderPrefs().edit().putString(TIME,
+                                CalendarReminderPlan.encode(index == 1, current.clock)).apply();
+                        scheduleReminders();
+                        render();
                     }
                 }
                 public void onNothingSelected(android.widget.AdapterView<?> parent) { }
             });
-            box.addView(times);
+            box.addView(days);
+            TextView clock = label(java.time.format.DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+                    .withLocale(new Locale(LanguageManager.getSavedLanguage(requireContext())))
+                    .format(timing.clock) + "  ▾", 17, true);
+            clock.setTextColor(ContextCompat.getColor(requireContext(), R.color.green_light));
+            clock.setPadding(dp(8), dp(10), dp(8), dp(10));
+            clock.setMinimumHeight(dp(48));
+            clock.setContentDescription(getString(R.string.calendar_choose_time, clock.getText()));
+            CalendarApi.Address editedAddress = address;
+            makeAction(clock, clock.getContentDescription().toString(), view ->
+                    new android.app.TimePickerDialog(requireContext(), (picker, hour, minute) -> {
+                        if (!CalendarFavouriteAddresses.matches(address, editedAddress)) return;
+                        CalendarReminderPlan.Timing current = CalendarReminderPlan.timing(
+                                reminderPrefs().getString(TIME, "eveningBefore"));
+                        reminderPrefs().edit().putString(TIME, CalendarReminderPlan.encode(
+                                current.collectionDay, java.time.LocalTime.of(hour, minute))).apply();
+                        scheduleReminders();
+                        render();
+                    }, timing.clock.getHour(), timing.clock.getMinute(),
+                            android.text.format.DateFormat.is24HourFormat(requireContext())).show());
+            box.addView(clock);
+            TextView nextReminder = label("", 13, false);
+            Runnable updatePreview = () -> {
+                List<CalendarReminderPlan.Reminder> plan = CalendarReminderPlan.upcoming(pickups,
+                        reminderPrefs().getStringSet(EXCLUDED, Collections.emptySet()),
+                        reminderPrefs().getString(TIME, "eveningBefore"), java.time.Instant.now(),
+                        java.time.ZoneId.systemDefault());
+                boolean permitted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+                        requireContext(), Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+                if (!permitted || !androidx.core.app.NotificationManagerCompat.from(requireContext()).areNotificationsEnabled()) {
+                    nextReminder.setText(R.string.calendar_reminders_blocked);
+                } else if (plan.isEmpty()) {
+                    nextReminder.setText(R.string.calendar_no_next_reminder);
+                } else {
+                    CalendarReminderPlan.Reminder next = plan.get(0);
+                    String date = next.time.format(DateTimeFormatter.ofLocalizedDateTime(
+                            FormatStyle.MEDIUM, FormatStyle.SHORT)
+                            .withLocale(new Locale(LanguageManager.getSavedLanguage(requireContext()))));
+                    nextReminder.setText(getString(R.string.calendar_next_reminder, date,
+                            CalendarPickupLabels.display(requireContext(), String.join(", ", next.labels))));
+                }
+            };
+            updatePreview.run();
+            box.addView(nextReminder);
             spaceIn(box, 8);
             box.addView(label(t("pickupTypes"), 14, true));
             box.addView(label(t("pickupTypesDetail"), 13, false));
             Set<String> labels = new LinkedHashSet<>();
             for (CalendarApi.Pickup pickup : pickups) labels.add(pickup.label);
-            Set<String> excluded = prefs().getStringSet(EXCLUDED, Collections.emptySet());
+            Set<String> excluded = reminderPrefs().getStringSet(EXCLUDED, Collections.emptySet());
             for (String value : labels) {
                 CheckBox check = new CheckBox(requireContext());
                 check.setText(CalendarPickupLabels.display(requireContext(), value));
                 check.setChecked(!excluded.contains(value));
                 check.setOnCheckedChangeListener((button, checked) -> {
-                    Set<String> next = new LinkedHashSet<>(prefs().getStringSet(EXCLUDED, Collections.emptySet()));
+                    Set<String> next = new LinkedHashSet<>(reminderPrefs().getStringSet(EXCLUDED, Collections.emptySet()));
                     if (checked) next.remove(value); else next.add(value);
-                    prefs().edit().putStringSet(EXCLUDED, next).apply();
+                    reminderPrefs().edit().putStringSet(EXCLUDED, next).apply();
                     scheduleReminders();
+                    updatePreview.run();
                 });
                 box.addView(check);
             }
@@ -607,7 +832,23 @@ public final class CalendarFragment extends Fragment {
         add.setContentDescription(t("exportAdd") + ": " + CalendarPickupLabels.display(requireContext(), pickup.label) + ", " + date);
         add.setOnClickListener(v -> addPickupToCalendar(exportAddress, pickup));
         row.addView(add, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        content.addView(card(row));
+        View pickupCard = card(row);
+        if (pickup.date.equals(notificationDate)) {
+            GradientDrawable highlight = new GradientDrawable();
+            highlight.setColor(ContextCompat.getColor(requireContext(), R.color.page_background));
+            highlight.setCornerRadius(dp(12));
+            highlight.setStroke(dp(2), ContextCompat.getColor(requireContext(), R.color.green_light));
+            pickupCard.setBackground(highlight);
+            if (!notificationFocused && !busy) {
+                calendarScroll.post(() -> {
+                    if (pickupCard.isAttachedToWindow() && !notificationFocused) {
+                        calendarScroll.smoothScrollTo(0, Math.max(0, pickupCard.getTop() - dp(16)));
+                        notificationFocused = true;
+                    }
+                });
+            }
+        }
+        content.addView(pickupCard);
         space(8);
     }
 
@@ -655,7 +896,10 @@ public final class CalendarFragment extends Fragment {
     private static List<String> categoriesFor(String kind, String label) {
         if (label.equalsIgnoreCase("Papir/Plast") || label.equalsIgnoreCase("Plast/Papir"))
             return java.util.Arrays.asList("Papir", "Plast");
+        if (label.equalsIgnoreCase("Bleaffald") || label.equalsIgnoreCase("Bleer"))
+            return Collections.singletonList("Bleaffald");
         switch (kind) {
+            case "bleaffald": case "bleer": return Collections.singletonList("Bleaffald");
             case "pap": return Collections.singletonList("Pap");
             case "pappapir": return java.util.Arrays.asList("Pap", "Papir");
             case "papir": return Collections.singletonList("Papir");
@@ -846,7 +1090,14 @@ public final class CalendarFragment extends Fragment {
                     CalendarWidgetData.Cache latest = CalendarWidgetData.cache(requireContext(), requested);
                     pickups = !saved && latest != null ? CalendarWidgetData.allUpcoming(latest.events, LocalDate.now()) : finalResult;
                     busy = false;
-                    if (prefs().getBoolean(ENABLED, false)) scheduleReminders();
+                    if (notificationDate != null && !notificationFocused
+                            && (getArguments() == null || !getArguments().getBoolean("focus_next_pickup", false))
+                            && pickups.stream().noneMatch(pickup -> notificationDate.equals(pickup.date))) {
+                        android.widget.Toast.makeText(requireContext(), R.string.calendar_notification_pickup_unavailable,
+                                android.widget.Toast.LENGTH_LONG).show();
+                        notificationFocused = true;
+                    }
+                    if (reminderPrefs().getBoolean(ENABLED, false)) scheduleReminders();
                     CalendarWidgetProvider.updateAll(requireContext());
                     AppReviewCoordinator.completedTask(requireContext());
                     render();
@@ -857,10 +1108,14 @@ public final class CalendarFragment extends Fragment {
         });
     }
 
+    private android.content.SharedPreferences reminderPrefs() {
+        return CalendarAddressReminders.settings(requireContext(), address);
+    }
+
     private void scheduleReminders() {
-        if (!prefs().getBoolean(ENABLED, false) || address == null || pickups.isEmpty()) return;
-        CalendarReminderWorker.schedule(requireContext(), pickups,
-                prefs().getStringSet(EXCLUDED, Collections.emptySet()), prefs().getString(TIME, "eveningBefore"));
+        if (address == null || !reminderPrefs().getBoolean(ENABLED, false)) return;
+        CalendarAddressReminders.schedule(requireContext(), address, pickups);
+        CalendarReminderRefreshWorker.schedule(requireContext());
     }
 
     private void onUi(int generation, Runnable result) {

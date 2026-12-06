@@ -16,7 +16,7 @@ public final class CalendarWidgetRefreshWorker extends Worker {
         Constraints constraints=new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
         WorkManager work=WorkManager.getInstance(context);
         work.enqueueUniquePeriodicWork(PERIODIC,ExistingPeriodicWorkPolicy.KEEP,new PeriodicWorkRequest.Builder(CalendarWidgetRefreshWorker.class,1,TimeUnit.HOURS).setConstraints(constraints).build());
-        if(immediate)work.enqueueUniqueWork(NOW,ExistingWorkPolicy.KEEP,new OneTimeWorkRequest.Builder(CalendarWidgetRefreshWorker.class).setConstraints(constraints).build());
+        if(immediate)work.enqueueUniqueWork(NOW,ExistingWorkPolicy.REPLACE,new OneTimeWorkRequest.Builder(CalendarWidgetRefreshWorker.class).setConstraints(constraints).build());
     }
     static void cancel(Context context){WorkManager work=WorkManager.getInstance(context);work.cancelUniqueWork(PERIODIC);work.cancelUniqueWork(NOW);}
     @NonNull @Override public Result doWork(){
@@ -29,8 +29,7 @@ public final class CalendarWidgetRefreshWorker extends Worker {
             List<CalendarApi.Pickup> events=CalendarApi.pickups(address);
             synchronized (CalendarWidgetData.class) {
                 if(CalendarWidgetData.save(context,address,events,started)){
-                    if(CalendarWidgetData.prefs(context).getBoolean("reminders_enabled",false))CalendarReminderWorker.schedule(context,events,
-                            CalendarWidgetData.prefs(context).getStringSet("excluded_labels",Collections.emptySet()),CalendarWidgetData.prefs(context).getString("reminder_time","eveningBefore"));
+                    CalendarAddressReminders.schedule(context,address,events);
                 }
             }
             CalendarWidgetProvider.updateAll(context);return Result.success();

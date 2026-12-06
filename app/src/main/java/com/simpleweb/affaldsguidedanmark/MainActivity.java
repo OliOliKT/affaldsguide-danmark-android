@@ -16,12 +16,14 @@ import android.text.Spanned;
 import android.text.TextWatcher;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
+import android.view.Gravity;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -48,6 +50,7 @@ import com.google.android.material.snackbar.BaseTransientBottomBar;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
+    private SortingBannerAd sharedBanner;
 
     private NavController navController;
     private Button begynd;
@@ -127,9 +130,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openCalendarFromIntent(Intent intent) {
-        if (intent == null || !intent.getBooleanExtra("open_calendar", false) || navController == null) return;
+        if (intent == null || navController == null) return;
+        boolean nextPickup = "com.simpleweb.affaldsguidedanmark.NEXT_PICKUP".equals(intent.getAction());
+        if (!nextPickup && !intent.getBooleanExtra("open_calendar", false)) return;
+        if (nextPickup) intent.setAction(Intent.ACTION_MAIN);
         intent.removeExtra("open_calendar");
-        navController.navigate(R.id.fragment_calendar);
+        Bundle arguments = new Bundle();
+        arguments.putBoolean("focus_next_pickup", nextPickup);
+        for (String key : new String[]{"pickup_municipality", "pickup_address_id", "pickup_address_label", "pickup_date"}) {
+            String value = intent.getStringExtra(key);
+            if (value != null) arguments.putString(key, value);
+            intent.removeExtra(key);
+        }
+        navController.navigate(R.id.fragment_calendar, arguments);
     }
 
     private void openWidgetShortcutFromIntent(Intent intent) {
@@ -159,6 +172,12 @@ public class MainActivity extends AppCompatActivity {
         reviewReady = false;
         reviewHandler.removeCallbacks(reviewRequest);
         super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (sharedBanner != null) sharedBanner.setObscured(!hasFocus);
     }
 
     @Override
@@ -233,9 +252,10 @@ public class MainActivity extends AppCompatActivity {
         ViewCompat.setOnApplyWindowInsetsListener(mainContentRoot, (view, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
 
+            mainContentRoot.setPadding(0, insets.top, 0, 0);
             navHost.setPadding(
                     navHostInitialLeft + insets.left,
-                    navHostInitialTop + insets.top,
+                    navHostInitialTop,
                     navHostInitialRight + insets.right,
                     navHostInitialBottom
             );
@@ -427,6 +447,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         applyMainSystemBarInsets();
         setUpMainLayout();
+        openCalendarFromIntent(getIntent());
         openWidgetShortcutFromIntent(getIntent());
     }
 
@@ -436,10 +457,15 @@ public class MainActivity extends AppCompatActivity {
         selectedMunicipalityRow.setVisibility(View.VISIBLE);
     }
 
+    void showAdPrivacyOptions() {
+        if (sharedBanner != null) sharedBanner.showPrivacyOptions();
+    }
+
     private void setUpMainLayout() {
 
         navController = Navigation.findNavController(this, R.id.nav_host_fragment);
 
+        sharedBanner = new SortingBannerAd(this, findViewById(R.id.sharedAdContainer));
         drawerLayout = findViewById(R.id.main_layout);
         showPendingAchievement();
 
@@ -482,6 +508,9 @@ public class MainActivity extends AppCompatActivity {
         navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
             reviewReady = false;
             reviewHandler.removeCallbacks(reviewRequest);
+            if (destination.getId() == R.id.fragment_photo_search
+                    || destination.getId() == R.id.fragment_privacy_policy) sharedBanner.hide();
+            else sharedBanner.show();
             updateBottomNavigationSelectionForDestination(destination.getId());
         });
 
@@ -573,8 +602,19 @@ public class MainActivity extends AppCompatActivity {
             bannerText.setCompoundDrawablesRelativeWithIntrinsicBounds(trophy, null, null, null);
             bannerText.setCompoundDrawablePadding(Math.round(getResources().getDisplayMetrics().density * 12));
         }
-        View bottomNav = findViewById(R.id.bottom_navigation);
-        if (bottomNav != null) banner.setAnchorView(bottomNav);
+        // Snackbar attaches to the activity content FrameLayout. Keep achievement
+        // banners below the status bar and fade them in instead of sliding up.
+        FrameLayout.LayoutParams bannerLayout = (FrameLayout.LayoutParams) banner.getView().getLayoutParams();
+        bannerLayout.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        WindowInsetsCompat windowInsets = ViewCompat.getRootWindowInsets(root);
+        int topInset = windowInsets == null ? 0
+                : windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout()).top;
+        View adSlot = findViewById(R.id.sharedAdContainer);
+        if (adSlot != null && adSlot.getVisibility() != View.GONE) topInset += adSlot.getHeight();
+        bannerLayout.topMargin = topInset + Math.round(getResources().getDisplayMetrics().density * 12);
+        banner.getView().setLayoutParams(bannerLayout);
+        banner.setAnimationMode(BaseTransientBottomBar.ANIMATION_MODE_FADE);
         banner.getView().setOnClickListener(view -> {
             Bundle args = new Bundle();
             args.putString("highlightAchievement", id);

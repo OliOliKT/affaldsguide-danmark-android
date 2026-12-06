@@ -6,7 +6,7 @@
     <TextView android:id="@+id/recentSearchesHeader"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center" android:paddingStart="16dp" android:paddingEnd="16dp"
-        android:paddingTop="26dp" android:paddingBottom="18dp"
+        android:paddingTop="8dp" android:paddingBottom="18dp"
         android:text="@string/seneste_soegninger" android:textColor="@color/green_light"
         android:textSize="26sp" android:textStyle="bold" />
 

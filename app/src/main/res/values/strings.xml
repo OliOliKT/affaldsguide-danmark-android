@@ -43,7 +43,9 @@
     <string name="recycling_centres_count">Genbrugspladser</string>
     <string name="local_result_title">I %1$s skal %2$s sorteres som:</string>
     <string name="local_disposal_title">I %1$s kan %2$s afskaffes således:</string>
-    <string name="local_sorting_description">%1$s skal sorteres som %2$s i %3$s.</string>
+    <string name="local_sorting_description">I %3$s skal %1$s sorteres som %2$s.</string>
+    <string name="local_recycling_centre_description">I %3$s skal %1$s afleveres på genbrugspladsen.</string>
+    <string name="local_multiple_destinations_description">Se ovenfor, hvordan de forskellige dele af %1$s skal sorteres i %3$s, og hvad der skal på genbrugspladsen.</string>
     <string name="local_rule_source">Se kommunens kilde</string>
     <string name="local_rule_checked">Kilden er tjekket: %1$s</string>
     <string name="app_name">Affaldsguide Danmark</string>
@@ -59,7 +61,7 @@
 
     <string name="om_del_3">I Affaldsguide Danmark kan du søge efter en affaldsgenstand og se, hvilken affaldsfraktion den typisk skal sorteres i.\n\nSøgefunktionen bruger en lokal database i appen, så de vigtigste sorteringsoplysninger er tilgængelige hurtigt. Databasen bliver løbende forbedret med flere genstande og mere præcise beskrivelser.\n\nAppen skal ses som en praktisk sorteringsguide. Hvis du er i tvivl om lokale regler, store genstande eller særlige afleveringssteder, bør du altid tjekke din kommunes egne anvisninger.</string>
 
-    <string name="kontaktoplysninger">Affaldsguide Danmark er udviklet af Simple Web, der ejes af Oliver Kronholm Thomsen.\n\nUdover Affaldsguide Danmark står jeg også bag simplecode.dk, whenrocketsfly.com og elis-icebreakers.com.\n\nHvis du har spørgsmål, ris, ros eller forslag til appen, er du velkommen til at kontakte mig på info@simplecode.dk.</string>
+    <string name="kontaktoplysninger">Affaldsguide Danmark er udviklet af Simple Web, der ejes af Oliver Kronholm Thomsen.\n\nUdover Affaldsguide Danmark står jeg også bag whenrocketsfly.com og elis-icebreakers.com.\n\nHvis du har spørgsmål, ris, ros eller forslag til appen, er du velkommen til at kontakte mig på info@simplecode.dk.</string>
 
     <string name="privatlivspolitik">Affaldsguide Danmark er lavet med fokus på at give enkel og hurtig hjælp til affaldssortering. Appen beder ikke om navn, adresse eller e-mailadresse for at bruge den almindelige søgefunktion.\n\nSøgefunktionen bruger en lokal affaldsdatabase, som ligger i appen. Det betyder, at selve affaldssøgningen ikke kræver, at der hentes sorteringsdata fra eksterne databaser.\n\nAffaldsguide Danmark sælger ikke dine personlige oplysninger. Oplysninger behandles kun i det omfang, det er nødvendigt for appens drift, eller hvis det kræves ved lov.\n\nHvis du har spørgsmål til privatlivspolitikken eller ønsker at kontakte os om behandling af oplysninger, kan du skrive til info@simplecode.dk.\n\nVi forbeholder os retten til at opdatere denne privatlivspolitik. Eventuelle ændringer vil blive gjort tilgængelige i appen.\n\nAffaldskalenderen er i øjeblikket kun tilgængelig i iPhone-appen. Hvis du bruger den dér, sendes dine adresseopslag og den valgte adresses id via mit-affald.dk til den relevante lokale affaldsudbyder for at hente afhentningsdatoer. Den valgte adresse og påmindelsesindstillinger gemmes lokalt på iPhone. Flere oplysninger findes i privatlivspolitikken på mit-affald.dk/privatlivspolitik.</string>
 
@@ -115,7 +117,7 @@
     <string name="menu_4_privatlivspolitik">Privatlivspolitik</string>
     <string name="menu_5_vilkår_og_betingelser">Vilkår og betingelser</string>
     <string name="affaldsfraktioner">Affaldsfraktioner</string>
-    <string name="affaldsfraktioner_overskrift">Affaldsfraktioner</string>
+    <string name="affaldsfraktioner_overskrift">Affaldskategorier</string>
     <string name="affaldsfraktioner_kunne_ikke_indlaeses">Affaldsfraktionerne kunne desværre ikke indlæses.</string>
     <string name="nej_tak">NEJ TAK</string>
     <string name="ja_tak">JA TAK</string>
@@ -163,4 +165,27 @@
     <string name="widget_calendar_empty">Ingen kommende afhentninger fundet</string>
     <string name="widget_calendar_unavailable">Åbn kalenderen for at hente afhentninger</string>
     <string name="rate_app">Bedøm appen</string>
+    <string name="sorting_ad_label">Annonce</string>
+    <string name="sorting_ad_privacy">Annonceindstillinger</string>
+    <string name="photo_choose_area">Vælg et område på billedet</string>
+    <string name="photo_choose_another_area">Vælg et andet område</string>
+    <string name="calendar_address_reminders">Påmindelser for denne adresse</string>
+    <string name="calendar_notification_pickup_unavailable">Afhentningen findes ikke længere i kalenderen. Her er de aktuelle afhentninger for adressen.</string>
+    <string name="calendar_day_before">Dagen før afhentning</string>
+    <string name="calendar_collection_day">På afhentningsdagen</string>
+    <string name="calendar_choose_time">Vælg tidspunkt: %1$s</string>
+    <string name="calendar_next_reminder">Næste påmindelse: %1$s · %2$s</string>
+    <string name="calendar_no_next_reminder">Ingen kommende påmindelser med de valgte affaldstyper og tidspunkt.</string>
+    <string name="calendar_reminders_blocked">Notifikationer er slået fra i telefonens indstillinger.</string>
+    <string name="impact_choose_charts">Vælg diagrammer</string>
+    <string name="impact_most_sorted">Det sorterer du mest</string>
+    <string name="impact_most_sorted_help">Dine fem hyppigst registrerede genstande, målt i antal registreringer.</string>
+    <string name="impact_most_sorted_count">%1$s: %2$d registreringer</string>
+    <string name="calendar_prepare_pickup">Gør klar til afhentning</string>
+    <string name="calendar_prepare_today">Afhentning i dag</string>
+    <string name="calendar_prepare_tomorrow">Afhentning i morgen</string>
+    <string name="calendar_prepare_source">Se kommunens vejledning</string>
+    <string name="widget_calendar_switch_address">Skift adresse</string>
+    <string name="shortcut_next_pickup">Næste afhentning</string>
+    <string name="shortcut_next_pickup_description">Se din næste affaldsafhentning</string>
 </resources>

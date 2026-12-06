@@ -25,6 +25,7 @@ final class SortingCorrectionReporter {
             payload.put("comment", comment);
             payload.put("website", "");
             payload.put("locale", locale);
+            payload.put("platform", "android");
             payload.put("pageUrl", "Affaldsguide Danmark Android");
 
             connection = (HttpURLConnection) new URL("https://mit-affald.dk/api/report-sorting-error").openConnection();

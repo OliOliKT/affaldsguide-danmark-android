@@ -19,9 +19,16 @@ final class CalendarApi {
 
     @androidx.annotation.Keep
     static final class Address {
-        final String municipality, id, label;
+        final String municipality, id, label, nickname;
         Address(String municipality, String id, String label) {
+            this(municipality, id, label, null);
+        }
+        Address(String municipality, String id, String label, String nickname) {
             this.municipality = municipality; this.id = id; this.label = label;
+            this.nickname = nickname == null || nickname.trim().isEmpty() ? null : nickname.trim();
+        }
+        String displayName() {
+            return nickname == null || nickname.trim().isEmpty() ? label : nickname.trim();
         }
     }
 

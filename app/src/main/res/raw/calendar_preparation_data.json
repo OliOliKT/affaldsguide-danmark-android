@@ -1,0 +1,41 @@
+[
+  {
+    "municipality": "København",
+    "labels": ["Stort indbo", "Stort indbo og indendørs træ"],
+    "guidance": {
+      "da": "Hold stort indbo adskilt fra indendørs træ og stort elektronik.",
+      "en": "Keep bulky household waste separate from indoor wood and large electronics.",
+      "ar": "افصل النفايات المنزلية كبيرة الحجم عن الأخشاب المخصّصة للاستخدام الداخلي والأجهزة الإلكترونية الكبيرة."
+    },
+    "sourceURL": "https://affald.kk.dk/affaldsfraktion/saadan-sorterer-du-stort-indbo",
+    "checkedDate": "2026-11-09"
+  },
+  {
+    "municipality": "København",
+    "labels": ["Haveaffald", "Haveaffald (skal bestilles)"],
+    "guidance": {
+      "da": "Brug papirsække til haveaffald i sække. Sække og bundter må højst veje 10 kg hver.",
+      "en": "Use paper sacks for bagged garden waste. Each sack or bundle can weigh up to 10 kg.",
+      "ar": "استخدم أكياسًا ورقية عند وضع نفايات الحديقة في أكياس. يجب ألا يتجاوز وزن الكيس أو الحزمة 10 كغ."
+    },
+    "sourceURL": "https://affald.kk.dk/nyheder/naar-haven-kalder-faa-styr-paa-reglerne-for-haveaffald",
+    "checkedDate": "2026-11-09"
+  },
+  {
+    "municipality": "Frederiksberg",
+    "labels": ["Haveaffald", "Haveaffald (skal bestilles)"],
+    "guidance": {
+      "da": "Hvis du bruger sække, skal de være af papir og stå åbne. Hver sæk må højst veje 10 kg.",
+      "en": "If you use sacks, use paper sacks and leave them open. Each sack can weigh up to 10 kg.",
+      "ar": "إذا استخدمت أكياسًا، فاختر أكياسًا ورقية واتركها مفتوحة. يجب ألا يتجاوز وزن كل كيس 10 كغ."
+    },
+    "sourceURL": "https://www.frederiksberg.dk/media/gmydxref/frb-administrative-retningslinjer-nov-2025-webtilgaengeligt.pdf",
+    "checkedDate": "2026-11-09"
+  },
+  {
+    "municipality": "Frederiksberg",
+    "labels": ["Storskrald"],
+    "sourceURL": "https://www.frederiksberg.dk/by-bolig-og-miljoe/affald-og-genbrug/selvbetjening-mit-affald",
+    "checkedDate": "2026-11-09"
+  }
+]

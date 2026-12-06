@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@color/page_background"
     android:clipToPadding="false"
-    android:paddingTop="34dp">
+    android:paddingTop="0dp">
 
     <LinearLayout
         android:id="@+id/achievementsContainer"
@@ -20,7 +20,7 @@
             android:id="@+id/achievementsTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingTop="16dp"
+            android:paddingTop="8dp"
             android:paddingBottom="16dp"
             android:textColor="@color/green_light"
             android:textSize="26sp"

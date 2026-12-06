@@ -430,6 +430,9 @@ public class TrashDB {
             case "Tekstilaffald":
             case "Textile waste":
                 return useEnglish ? R.drawable.tekstilaffald_en : R.drawable.tekstilaffald_ikon;
+            case "Bleaffald":
+            case "Diaper waste":
+                return R.drawable.bleaffald;
             case "Restaffald":
             case "Residual waste":
                 return useEnglish ? R.drawable.restaffald_en : R.drawable.restaffald_ikon;
@@ -470,6 +473,8 @@ public class TrashDB {
         }
 
         switch (resourceName) {
+            case "bleaffald_dk":
+                return R.drawable.bleaffald;
             case "madaffald_dk":
             case "madaffald_ikon":
                 return useEnglish ? R.drawable.madaffald_en : R.drawable.madaffald_ikon;
@@ -525,6 +530,7 @@ public class TrashDB {
             case "Mad- og drikkekartoner": return "Food and beverage cartons";
             case "Haveaffald": return "Garden waste";
             case "Tekstilaffald": return "Textile waste";
+            case "Bleaffald": return "Diaper waste";
             case "Restaffald": return "Residual waste";
             case "Genbrugsplads": return "Recycling centre";
             case "Vask": return "Sink";
@@ -540,7 +546,7 @@ public class TrashDB {
 
     public String toDanishSortingKey(String key) {
         if (LanguageManager.isArabic(resources)) {
-            String[] danishKeys = {"Madaffald", "Pap", "Papir", "Farligt affald", "Plast", "Glas",
+            String[] danishKeys = {"Bleaffald", "Madaffald", "Pap", "Papir", "Farligt affald", "Plast", "Glas",
                     "Mad- og drikkekartoner", "Haveaffald", "Tekstilaffald", "Restaffald",
                     "Genbrugsplads", "Vask", "Genbrug", "Politistation", "Apotek", "Batterier", "Småt elektronik", "Pant"};
             for (String danishKey : danishKeys) {
@@ -556,6 +562,7 @@ public class TrashDB {
             case "Glass": return "Glas";
             case "Food and beverage cartons": return "Mad- og drikkekartoner";
             case "Textile waste": return "Tekstilaffald";
+            case "Diaper waste": return "Bleaffald";
             case "Residual waste": return "Restaffald";
             case "Recycling centre": return "Genbrugsplads";
             case "Sink": return "Vask";

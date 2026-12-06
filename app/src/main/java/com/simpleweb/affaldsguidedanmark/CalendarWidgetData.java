@@ -26,13 +26,31 @@ final class CalendarWidgetData {
         } catch(Exception error){return null;}
     }
     static synchronized boolean selectAddress(Context context, CalendarApi.Address selected) {
-        if (!prefs(context).edit().putString("address", new Gson().toJson(selected)).remove(CACHE).commit()) return false;
-        CalendarReminderWorker.clear(context);
+        CalendarApi.Address previous = address(context);
+        SharedPreferences.Editor edit = prefs(context).edit().putString("address", new Gson().toJson(selected)).remove(CACHE);
+        Cache previousCache = cache(context, previous);
+        if (previous != null && previousCache != null)
+            edit.putString(cacheKey(previous), new Gson().toJson(previousCache));
+        if (!edit.commit()) return false;
+        List<CalendarApi.Address> favourites;
+        try { favourites = CalendarFavouriteAddresses.read(prefs(context).getString(CalendarFavouriteAddresses.KEY, "[]")); }
+        catch (Exception error) { favourites = Collections.emptyList(); }
+        if (previous != null && !CalendarFavouriteAddresses.matches(previous, selected)
+                && !CalendarFavouriteAddresses.contains(favourites, previous)) {
+            CalendarAddressReminders.disable(context, previous);
+        }
+        CalendarReminderRefreshWorker.schedule(context);
         return true;
     }
+    private static String cacheKey(CalendarApi.Address address) {
+        return CACHE + "_" + CalendarAddressReminders.key(address);
+    }
     static Cache cache(Context context,CalendarApi.Address address) {
+        if (address == null) return null;
         try {
-            Cache cache=new Gson().fromJson(prefs(context).getString(CACHE,""),Cache.class);
+            Cache cache=new Gson().fromJson(prefs(context).getString(cacheKey(address),""),Cache.class);
+            if (cache == null || !cache.matches(address))
+                cache=new Gson().fromJson(prefs(context).getString(CACHE,""),Cache.class);
             return cache!=null && cache.matches(address) && cache.events!=null?cache:null;
         }catch(Exception error){return null;}
     }
@@ -41,7 +59,7 @@ final class CalendarWidgetData {
         Cache previous=cache(context,requested);
         if(previous!=null && previous.updatedAt>startedAt)return false;
         Cache cache=new Cache();cache.addressId=requested.id;cache.municipality=requested.municipality;cache.events=new ArrayList<>(events);cache.updatedAt=System.currentTimeMillis();
-        return prefs(context).edit().putString(CACHE,new Gson().toJson(cache)).commit();
+        return prefs(context).edit().putString(CACHE,new Gson().toJson(cache)).putString(cacheKey(requested),new Gson().toJson(cache)).commit();
     }
     static List<CalendarApi.Pickup> upcoming(List<CalendarApi.Pickup> events,LocalDate today) {
         List<CalendarApi.Pickup> result = allUpcoming(events, today);

@@ -28,7 +28,7 @@ public class MunicipalityBoxDataTest {
                 total++;
             }
         }
-        assertEquals(8265,total);
+        assertEquals(rules.size(),total);
         assertTrue(database.rulesForMunicipality(null).isEmpty());
         assertTrue(database.rulesForMunicipality("Unknown municipality").isEmpty());
     }

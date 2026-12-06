@@ -41,5 +41,43 @@ final class CalendarFavouriteAddresses {
         return result;
     }
 
+    static CalendarApi.Address find(List<CalendarApi.Address> addresses, CalendarApi.Address address) {
+        for (CalendarApi.Address candidate : addresses) if (matches(candidate, address)) return candidate;
+        return null;
+    }
+
+    static List<CalendarApi.Address> renamed(List<CalendarApi.Address> addresses,
+                                            CalendarApi.Address address, String name) {
+        List<CalendarApi.Address> result = new ArrayList<>();
+        for (CalendarApi.Address candidate : addresses) {
+            result.add(matches(candidate, address)
+                    ? new CalendarApi.Address(candidate.municipality, candidate.id, candidate.label, name)
+                    : candidate);
+        }
+        return result;
+    }
+
+    static List<CalendarApi.Address> widgetChoices(CalendarApi.Address current, List<CalendarApi.Address> favourites) {
+        List<CalendarApi.Address> choices = new ArrayList<>();
+        if (current != null) {
+            CalendarApi.Address named = find(favourites, current);
+            choices.add(named == null ? current : named);
+        }
+        for (CalendarApi.Address favourite : favourites)
+            if (!contains(choices, favourite)) choices.add(favourite);
+        return choices;
+    }
+
+    static CalendarApi.Address nextWidgetAddress(CalendarApi.Address current, List<CalendarApi.Address> favourites) {
+        // Stable favourite order is important: putting the current address first on every
+        // tap would otherwise alternate between two addresses and skip the rest.
+        List<CalendarApi.Address> choices = new ArrayList<>(favourites);
+        if (current != null && !contains(choices, current)) choices.add(0, current);
+        if (choices.isEmpty()) return null;
+        for (int i = 0; i < choices.size(); i++)
+            if (matches(choices.get(i), current)) return choices.get((i + 1) % choices.size());
+        return choices.get(0);
+    }
+
     static String encode(List<CalendarApi.Address> addresses) { return new Gson().toJson(addresses); }
 }

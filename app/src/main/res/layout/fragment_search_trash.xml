@@ -10,8 +10,7 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="640dp"
-        android:paddingBottom="28dp">
+        android:paddingBottom="12dp">
 
     <TextView
         android:id="@+id/searchPageHeader"
@@ -19,7 +18,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:paddingStart="16dp"
-        android:paddingTop="24dp"
+        android:paddingTop="8dp"
         android:paddingEnd="16dp"
         android:text="@string/search"
         android:textColor="@color/green_light"
@@ -1090,6 +1089,8 @@
         android:visibility="gone" app:backgroundTint="@null"
         app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/suggestCorrectionButton" />
+
+
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

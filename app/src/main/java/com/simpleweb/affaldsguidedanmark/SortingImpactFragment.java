@@ -22,6 +22,14 @@ public final class SortingImpactFragment extends Fragment {
     private boolean weekly,showAll;private int sort;private String fraction="";private YearMonth month=YearMonth.now();
     private LocalDate selectedRhythmDate;
     private String exportText;
+    private static final String[] CHART_KEYS = {
+            "rhythmTitle", "byFraction", "monthly", "climateByFraction", "mostSorted"
+    };
+    private Set<String> hiddenCharts() {
+        return new HashSet<>(requireContext().getSharedPreferences("sorting_impact_v1", Context.MODE_PRIVATE)
+                .getStringSet("hidden_charts", Collections.emptySet()));
+    }
+
     private final ActivityResultLauncher<String> exporter=registerForActivityResult(new ActivityResultContracts.CreateDocument("text/csv"),uri->{
         if(uri==null||!isAdded())return;
         try(java.io.OutputStream out=requireContext().getContentResolver().openOutputStream(uri)){if(out==null)throw new java.io.IOException();out.write(exportText.getBytes(StandardCharsets.UTF_8));}
@@ -69,10 +77,26 @@ public final class SortingImpactFragment extends Fragment {
     private void render(){
         if(content==null||db==null)return;int y=scroll.getScrollY();store=new SortingLogStore(requireContext());content.removeAllViews();
         TextView intro=text(t("dashboardIntro"),14,false);intro.setPadding(dp(16),0,dp(16),dp(14));content.addView(intro);
+        TextView chooseCharts = text(getString(R.string.impact_choose_charts) + " ▾", 14, true);
+        chooseCharts.setTextColor(ContextCompat.getColor(requireContext(), R.color.green_light));
+        chooseCharts.setPadding(dp(16), dp(8), dp(16), dp(8));
+        chooseCharts.setMinimumHeight(dp(48));
+        chooseCharts.setClickable(true);
+        chooseCharts.setFocusable(true);
+        chooseCharts.setOnClickListener(view -> showChartMenu());
+        content.addView(chooseCharts);
         content.addView(SortingImpactViews.summary(requireContext(),store,false));
         List<SortingLogStore.Entry> entries=store.entries();
         if(entries.isEmpty()){LinearLayout empty=section(t("empty"));empty.addView(text(t("emptyHelp"),15,false));}
-        else {rhythm(entries);fractionChart(entries,false);timeChart(entries);fractionChart(entries,true);recent(new ArrayList<>(entries));}
+        else {
+            Set<String> hidden = hiddenCharts();
+            if (!hidden.contains("rhythmTitle")) rhythm(entries);
+            if (!hidden.contains("byFraction")) fractionChart(entries, false);
+            if (!hidden.contains("monthly")) timeChart(entries);
+            if (!hidden.contains("climateByFraction")) fractionChart(entries, true);
+            if (!hidden.contains("mostSorted")) mostSorted(entries);
+            recent(new ArrayList<>(entries));
+        }
         LinearLayout method=section(t("methodTitle"));method.addView(text(t("method"),14,false));
         String[] keys={"source","materialSource","electronicsSource","foodSource","cartonSource","textileSource","batterySource"};
         String[] urls={"https://www.epa.gov/system/files/documents/2024-01/warm_management_practices_v16_dec.pdf","https://www.epa.gov/system/files/documents/2023-12/warm_containers_packaging_and_non-durable_goods_materials_v16_dec.pdf","https://www.epa.gov/system/files/documents/2023-12/warm_electronics_v16_dec.pdf","https://edit.mst.dk/media/s0rpgnej/handlingsplan-for-cirkulaer-oekonomi.pdf","https://www2.mst.dk/Udgiv/publikationer/2022/01/978-87-7038-377-6.pdf","https://www2.mst.dk/Udgiv/publikationer/2021/05/978-87-7038-306-6.pdf","https://www2.mst.dk/udgiv/publikationer/2013/04/978-87-93026-09-4.pdf"};
@@ -80,6 +104,64 @@ public final class SortingImpactFragment extends Fragment {
         Button export=new Button(requireContext());export.setText(t("export"));export.setAllCaps(false);export.setEnabled(!entries.isEmpty());export.setOnClickListener(v->{exportText=csv(entries);exporter.launch("affaldsoverblik-"+LocalDate.now()+".csv");});method.addView(export);
         scroll.post(()->scroll.scrollTo(0,y));
     }
+    private void showChartMenu() {
+        String[] labels = new String[CHART_KEYS.length];
+        boolean[] checked = new boolean[CHART_KEYS.length];
+        Set<String> hidden = hiddenCharts();
+        for (int i = 0; i < CHART_KEYS.length; i++) {
+            labels[i] = CHART_KEYS[i].equals("mostSorted") ? getString(R.string.impact_most_sorted) : t(CHART_KEYS[i]);
+            checked[i] = !hidden.contains(CHART_KEYS[i]);
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.impact_choose_charts)
+                .setMultiChoiceItems(labels, checked, (dialog, index, enabled) -> {
+                    if (enabled) hidden.remove(CHART_KEYS[index]);
+                    else hidden.add(CHART_KEYS[index]);
+                    requireContext().getSharedPreferences("sorting_impact_v1", Context.MODE_PRIVATE)
+                            .edit().putStringSet("hidden_charts", new HashSet<>(hidden)).apply();
+                    render();
+                })
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private void mostSorted(List<SortingLogStore.Entry> entries) {
+        LinearLayout box = section(getString(R.string.impact_most_sorted));
+        box.addView(text(getString(R.string.impact_most_sorted_help), 13, false));
+        Map<String, List<SortingLogStore.Entry>> groups = new HashMap<>();
+        for (SortingLogStore.Entry entry : entries) {
+            TrashDB.TrashItem item = TrashDB.resolveItem(db.trashItems, entry.product, false);
+            String canonical = item == null ? entry.product : item.product;
+            groups.computeIfAbsent(canonical, key -> new ArrayList<>()).add(entry);
+        }
+        List<String> ranked = new ArrayList<>(groups.keySet());
+        ranked.sort((first, second) -> {
+            int order = Integer.compare(groups.get(second).size(), groups.get(first).size());
+            return order != 0 ? order : first.compareTo(second);
+        });
+        java.text.NumberFormat numbers = java.text.NumberFormat.getIntegerInstance(
+                new Locale(LanguageManager.getSavedLanguage(requireContext())));
+        for (String product : ranked.subList(0, Math.min(5, ranked.size()))) {
+            List<SortingLogStore.Entry> group = groups.get(product);
+            SortingLogStore.Entry latest = Collections.max(group, Comparator.comparingLong(entry -> entry.date));
+            LinearLayout row = new LinearLayout(requireContext());
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(10), 0, dp(10));
+            ImageView icon = new ImageView(requireContext());
+            icon.setImageResource(TrashDB.getImageResourceForKey(latest.factors.keySet().iterator().next(),
+                    LanguageManager.usesNonDanishContent(requireContext())));
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            row.addView(icon, new LinearLayout.LayoutParams(dp(32), dp(32)));
+            TextView title = text(name(latest), 15, true);
+            title.setPadding(dp(10), 0, dp(10), 0);
+            row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+            row.addView(text(numbers.format(group.size()), 15, false));
+            row.setContentDescription(getString(R.string.impact_most_sorted_count, name(latest), group.size()));
+            row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            box.addView(row);
+        }
+    }
+
     private LinearLayout section(String title){
         LinearLayout box=MunicipalityScreenViews.card(requireContext());box.setClickable(false);box.setFocusable(false);box.setForeground(null);
         LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)box.getLayoutParams();params.topMargin=dp(22);content.addView(box);

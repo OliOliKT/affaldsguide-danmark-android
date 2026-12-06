@@ -98,6 +98,7 @@ final class MunicipalitySortingRuleDB {
         @SerializedName("Sortering_en") Map<String, String> sortingEnglish;
         @SerializedName("Note") String note;
         @SerializedName("Note_en") String noteEnglish;
+        @SerializedName("Note_ar") String noteArabic;
         @SerializedName("KildeUrl") String sourceURL;
         @SerializedName("SidstTjekket") String lastChecked;
 

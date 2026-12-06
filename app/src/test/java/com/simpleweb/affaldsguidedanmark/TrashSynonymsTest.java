@@ -21,7 +21,7 @@ public class TrashSynonymsTest {
         try {
             Locale.setDefault(Locale.forLanguageTag("da"));
             List<TrashDB.TrashItem> items = readItems();
-            assertEquals(2240, items.size());
+            assertEquals(2629, items.size());
             TrashDB.TrashItem canonical = TrashDB.resolveItem(items, "Pizzabakke", false);
             assertSame(canonical, TrashDB.resolveItem(items, " Pizzaæske ", false));
             assertSame(canonical, TrashDB.resolveItem(items, "PIZZABOKS", false));

@@ -729,7 +729,13 @@ public class SearchTrashFragment extends Fragment {
                         ? categories.get(0)
                         : String.join(", ", categories.subList(0, categories.size() - 1))
                         + separator + categories.get(categories.size() - 1);
-                description = getString(R.string.local_sorting_description, productName, categoryList, municipalityName);
+                int descriptionResource = R.string.local_sorting_description;
+                if (localRule.sortingFor(false).containsKey("Genbrugsplads")) {
+                    descriptionResource = localRule.sortingFor(false).size() == 1
+                            ? R.string.local_recycling_centre_description
+                            : R.string.local_multiple_destinations_description;
+                }
+                description = getString(descriptionResource, productName, categoryList, municipalityName);
             }
         }
         if (description == null || description.trim().isEmpty()) {
@@ -751,7 +757,8 @@ public class SearchTrashFragment extends Fragment {
 
     private void showLocalRuleDetails(MunicipalitySortingRuleDB.Rule rule, boolean useEnglish) {
         if (rule == null) return;
-        String note = rule.noteFor(useEnglish);
+        String note = LanguageManager.isArabic(requireContext()) && rule.noteArabic != null
+                ? rule.noteArabic : rule.noteFor(useEnglish);
         if (note != null && !note.trim().isEmpty()) {
             localRuleNote.setText(note.trim());
             localRuleNote.setVisibility(View.VISIBLE);
@@ -787,7 +794,7 @@ public class SearchTrashFragment extends Fragment {
         Set<String> categories = new LinkedHashSet<>();
         for (String key : sorting.keySet()) {
             String category = trashDB.toDanishSortingKey(key);
-            if (!category.equals("Politistation") && !category.equals("Vask")
+            if (!category.equals("Bleaffald") && !category.equals("Politistation") && !category.equals("Vask")
                     && !category.equals("Genbrugsplads") && !category.equals("Apotek")) {
                 categories.add(category);
             }

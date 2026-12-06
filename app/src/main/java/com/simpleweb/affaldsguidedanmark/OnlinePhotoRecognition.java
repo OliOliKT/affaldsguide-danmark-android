@@ -42,7 +42,7 @@ final class OnlinePhotoRecognition {
         connection.setRequestMethod("POST");
         connection.setDoOutput(true);
         connection.setConnectTimeout(10000);
-        connection.setReadTimeout(25000);
+        connection.setReadTimeout(10000);
         connection.setRequestProperty("Content-Type", "application/json");
         connection.setRequestProperty("Accept", "application/json");
         try {

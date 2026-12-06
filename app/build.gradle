@@ -15,8 +15,12 @@ android {
         applicationId = "com.simpleweb.affaldsguidedanmark"
         minSdk = 28
         targetSdk = 37
-        versionCode = 42
-        versionName = "3.3"
+        versionCode = 43
+        versionName = "3.4"
+
+        manifestPlaceholders.admobAppId = providers.gradleProperty('ADMOB_APP_ID').getOrElse('ca-app-pub-7562137360750567~4750681952')
+        buildConfigField 'boolean', 'ADMOB_CONFIGURED', 'true'
+        buildConfigField 'String', 'ADMOB_BANNER_ID', '"' + providers.gradleProperty('ADMOB_BANNER_ID').getOrElse('ca-app-pub-7562137360750567/7799110603') + '"'
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -32,6 +36,8 @@ android {
 
     buildTypes {
         debug {
+            // Test application and banner IDs prevent development traffic reaching production ads.
+            manifestPlaceholders.admobAppId = 'ca-app-pub-3940256099942544~3347511713'
             debuggable = true
             minifyEnabled = false
         }
@@ -49,6 +55,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
+    buildFeatures { buildConfig = true }
     viewBinding {
         enabled = true
     }
@@ -64,6 +71,8 @@ android {
 }
 
 dependencies {
+    implementation 'com.google.android.gms:play-services-ads:25.5.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
     implementation 'com.google.android.play:review:2.0.2'
     implementation "androidx.activity:activity:1.13.0"
     implementation "androidx.core:core:1.19.1"
